@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Roulette Odds Lab — an educational roulette probability, expected-value and risk calculator. Understand the math before the spin." />
+  <meta name="color-scheme" content="light dark" />
+  <title>Roulette Odds Lab — understand the math before the spin</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <h1>Roulette Odds Lab</h1>
+        <p class="tagline">Understand the math before the spin.</p>
+      </div>
+      <div class="header-controls">
+        <button id="explainToggle" type="button" class="toggle-btn" aria-pressed="false">
+          Explain calculations
+        </button>
+        <label class="theme-label" for="themeSelect">Theme</label>
+        <select id="themeSelect" aria-label="Colour theme">
+          <option value="auto">Auto</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </div>
+    <p class="disclaimer-banner" role="note">
+      Roulette is a negative-expectation game under standard casino rules. This tool is for
+      probability education only and does <strong>not</strong> provide gambling advice.
+    </p>
+  </header>
+
+  <main id="main" class="layout">
+
+    <!-- ============================ CONFIG SIDEBAR ============================ -->
+    <aside class="sidebar" aria-label="Configuration">
+
+      <section class="panel" aria-labelledby="h-rules">
+        <h2 id="h-rules">Wheel &amp; rules</h2>
+
+        <div class="field">
+          <label for="wheelType">Wheel type</label>
+          <select id="wheelType">
+            <option value="european">European — single zero (37)</option>
+            <option value="french">French — La Partage (37)</option>
+            <option value="frenchEnPrison">French — En Prison (37)</option>
+            <option value="american">American — double zero (38)</option>
+            <option value="tripleZero">Triple zero (39)</option>
+            <option value="custom">Custom wheel</option>
+          </select>
+        </div>
+
+        <div id="customWheelFields" class="custom-fields" hidden>
+          <div class="field">
+            <label for="customNumbers">Numbered pockets (1…N)</label>
+            <input id="customNumbers" type="number" min="1" max="200" value="36" />
+          </div>
+          <div class="field">
+            <label for="customGreens">Green (zero) pockets</label>
+            <input id="customGreens" type="number" min="0" max="10" value="1" />
+          </div>
+          <div class="field">
+            <label for="customBias">Biased pocket weights <span class="hint">(optional, e.g. <code>7:5, 17:3</code>)</label>
+            <input id="customBias" type="text" placeholder="pocket:weight, …" />
+          </div>
+          <p class="hint">Weights &gt; 1 make a pocket more likely — for biased-wheel experiments only.</p>
+        </div>
+
+        <fieldset class="field">
+          <legend>Even-money zero rule</legend>
+          <select id="evenMoneyRule">
+            <option value="none">None (lose full stake on zero)</option>
+            <option value="partage">La Partage (lose half)</option>
+            <option value="enprison">En Prison (stake imprisoned)</option>
+          </select>
+          <label class="inline" for="enPrisonDepth">En Prison depth</label>
+          <select id="enPrisonDepth">
+            <option value="1">Single imprisonment</option>
+            <option value="2">Double</option>
+            <option value="3">Triple</option>
+            <option value="Infinity">Infinite (re-imprison)</option>
+          </select>
+        </fieldset>
+
+        <details class="mini">
+          <summary>Table limits &amp; caps</summary>
+          <div class="grid-2">
+            <div class="field"><label for="tableMin">Table minimum</label><input id="tableMin" type="number" min="0" step="any" value="1" /></div>
+            <div class="field"><label for="tableMax">Table maximum</label><input id="tableMax" type="number" min="0" step="any" value="500" /></div>
+            <div class="field"><label for="maxStake">Max stake / spin</label><input id="maxStake" type="number" min="0" step="any" placeholder="none" /></div>
+            <div class="field"><label for="maxPayout">Max payout cap</label><input id="maxPayout" type="number" min="0" step="any" placeholder="none" /></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="h-method">
+        <h2 id="h-method">Calculation method</h2>
+        <div class="field">
+          <label for="method">Technique</label>
+          <select id="method">
+            <option value="exact">1 — Exact single-spin math</option>
+            <option value="repeated">2 — Exact repeated-spin distribution</option>
+            <option value="montecarlo">3 — Monte Carlo session simulation</option>
+            <option value="markov">4 — Markov chain / dynamic programming</option>
+            <option value="bias">5 — Biased-wheel / empirical model</option>
+            <option value="auto">6 — Auto / Hybrid</option>
+          </select>
+        </div>
+        <label class="checkbox">
+          <input type="checkbox" id="compareMethods" />
+          <span>Compare methods (show exact beside simulated)</span>
+        </label>
+        <p id="methodNote" class="method-note"></p>
+      </section>
+
+      <section class="panel actions-panel" aria-labelledby="h-actions">
+        <h2 id="h-actions">Data</h2>
+        <div class="btn-row">
+          <button id="exportJson" type="button">Export config (JSON)</button>
+          <button id="exportCsv" type="button">Export results (CSV)</button>
+        </div>
+        <div class="btn-row">
+          <button id="shareUrl" type="button">Copy shareable link</button>
+          <button id="resetSettings" type="button" class="danger">Reset all settings</button>
+        </div>
+        <p id="dataStatus" class="hint" role="status" aria-live="polite"></p>
+      </section>
+    </aside>
+
+    <!-- ============================ MAIN COLUMN ============================ -->
+    <div class="content">
+
+      <!-- BET BUILDER -->
+      <section class="panel" aria-labelledby="h-builder">
+        <h2 id="h-builder">Bet builder</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="betType">Bet type</label>
+            <select id="betType"></select>
+          </div>
+          <div class="field">
+            <label for="unitSize">Unit size</label>
+            <input id="unitSize" type="number" min="0" step="any" value="1" />
+          </div>
+        </div>
+
+        <div id="betNumbersRow" class="field">
+          <label for="betNumbers">Numbers <span class="hint">(comma-separated pocket labels)</span></label>
+          <input id="betNumbers" type="text" placeholder="e.g. 7 or 1,2,3" value="7" />
+        </div>
+
+        <div class="grid-2" id="betStakeRow">
+          <div class="field">
+            <label for="betPayout">Payout (to 1)</label>
+            <input id="betPayout" type="number" min="0" step="any" />
+          </div>
+          <div class="field">
+            <label for="betStake">Stake</label>
+            <input id="betStake" type="number" min="0" step="any" value="1" />
+          </div>
+        </div>
+
+        <div class="grid-2" id="neighboursRow" hidden>
+          <div class="field">
+            <label for="nbCenter">Neighbours — centre number</label>
+            <input id="nbCenter" type="text" value="0" />
+          </div>
+          <div class="field">
+            <label for="nbEach">Neighbours each side</label>
+            <input id="nbEach" type="number" min="0" max="18" value="2" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="addComparison" type="button" class="primary">Add to comparison</button>
+          <button id="addExamples" type="button">Add example bets</button>
+        </div>
+      </section>
+
+      <!-- WHEEL / LAYOUT VISUALIZATION -->
+      <section class="panel" aria-labelledby="h-wheel">
+        <h2 id="h-wheel">Layout &amp; coverage</h2>
+        <p class="hint">Highlighted pockets are covered by the current bet. Click a number to toggle it in a custom / inside bet.</p>
+        <div id="numberGrid" class="number-grid" role="group" aria-label="Roulette number layout"></div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch red"></span>Red</span>
+          <span class="legend-item"><span class="swatch black"></span>Black</span>
+          <span class="legend-item"><span class="swatch green"></span>Zero / green</span>
+          <span class="legend-item"><span class="swatch covered"></span>Covered by bet</span>
+        </div>
+      </section>
+
+      <!-- SINGLE-SPIN RESULT + METHOD RESULT -->
+      <section class="panel" aria-labelledby="h-result">
+        <h2 id="h-result">Expected value &amp; odds</h2>
+        <div id="singleResult" class="result-cards" aria-live="polite"></div>
+
+        <details id="explainSingleWrap" class="explain" hidden>
+          <summary>Explain this calculation</summary>
+          <pre id="explainSingle" class="explain-text"></pre>
+        </details>
+      </section>
+
+      <!-- METHOD-SPECIFIC OUTPUT -->
+      <section class="panel" id="methodPanel" aria-labelledby="h-methodout">
+        <h2 id="h-methodout">Method result</h2>
+        <div class="field inline-field" id="repeatSpinsRow">
+          <label for="repeatSpins">Repeat the same bet for</label>
+          <input id="repeatSpins" type="number" min="1" max="100000" value="100" />
+          <span>spins</span>
+          <label class="inline" for="spinsPerHour">Spins / hour</label>
+          <input id="spinsPerHour" type="number" min="0" max="1000" value="60" style="max-width:6rem" />
+        </div>
+        <div id="methodResult" aria-live="polite"></div>
+      </section>
+
+      <!-- BET COMPARISON -->
+      <section class="panel" aria-labelledby="h-compare">
+        <h2 id="h-compare">Bet comparison</h2>
+        <div class="toolbar">
+          <div class="field inline-field">
+            <label for="comparisonSort">Sort by</label>
+            <select id="comparisonSort">
+              <option value="edge">Lowest house edge</option>
+              <option value="winprob">Highest win probability</option>
+              <option value="payout">Highest payout</option>
+              <option value="variance">Lowest variance</option>
+              <option value="loss">Highest expected loss</option>
+            </select>
+          </div>
+          <button id="clearComparison" type="button" class="danger">Clear table</button>
+        </div>
+        <div class="table-wrap">
+          <table id="comparisonTable" class="data-table">
+            <caption class="sr-only">Comparison of configured bets</caption>
+            <thead>
+              <tr>
+                <th scope="col">Bet</th><th scope="col">Wheel</th><th scope="col">Covered</th>
+                <th scope="col">Payout</th><th scope="col">Win %</th><th scope="col">EV / unit</th>
+                <th scope="col">House edge</th><th scope="col">RTP</th><th scope="col">Risk</th>
+                <th scope="col">Notes</th><th scope="col"><span class="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="comparisonBody"></tbody>
+          </table>
+        </div>
+        <p class="hint">A higher payout does <strong>not</strong> mean better odds — compare the house-edge column.</p>
+        <div class="chart-grid">
+          <div id="evChart" class="chart-box"></div>
+          <div id="edgeChart" class="chart-box"></div>
+        </div>
+      </section>
+
+      <!-- RISK & SESSION SIMULATOR -->
+      <section class="panel" aria-labelledby="h-sim">
+        <h2 id="h-sim">Risk &amp; session simulator</h2>
+        <p class="hint">Monte Carlo simulation of the <em>current bet</em> using a staking system, table limits and bankroll rules.</p>
+        <div class="grid-3">
+          <div class="field"><label for="simSystem">Staking system</label><select id="simSystem"></select></div>
+          <div class="field"><label for="simBankroll">Starting bankroll</label><input id="simBankroll" type="number" min="0" step="any" value="100" /></div>
+          <div class="field"><label for="simBaseUnit">Base unit</label><input id="simBaseUnit" type="number" min="0" step="any" value="1" /></div>
+          <div class="field"><label for="simSpins">Spins / session</label><input id="simSpins" type="number" min="1" max="100000" value="100" /></div>
+          <div class="field"><label for="simSessions">Number of sessions</label><input id="simSessions" type="number" min="1" max="200000" value="5000" /></div>
+          <div class="field"><label for="simStopLoss">Stop-loss (loss amount)</label><input id="simStopLoss" type="number" min="0" step="any" placeholder="none" /></div>
+          <div class="field"><label for="simTakeProfit">Take-profit (gain amount)</label><input id="simTakeProfit" type="number" min="0" step="any" placeholder="none" /></div>
+          <div class="field"><label for="simSeed">Random seed <span class="hint">(optional)</span></label><input id="simSeed" type="number" placeholder="random" /></div>
+        </div>
+        <div class="btn-row"><button id="runSim" type="button" class="primary">Run simulation</button></div>
+        <div id="simResult" aria-live="polite"></div>
+        <div class="chart-grid">
+          <div id="histChart" class="chart-box"></div>
+          <div id="pathsChart" class="chart-box"></div>
+        </div>
+      </section>
+
+      <!-- BETTING SYSTEMS & RISK -->
+      <section class="panel" aria-labelledby="h-sys">
+        <h2 id="h-sys">Betting systems &amp; risk</h2>
+        <p class="warn-inline" role="note">
+          No betting progression can overcome the house edge of an ideal roulette wheel with
+          standard payouts. Progressions mainly change variance and risk of ruin.
+        </p>
+        <div class="grid-3">
+          <div class="field"><label for="sysType">System</label><select id="sysType"></select></div>
+          <div class="field"><label for="sysTarget">Target bet</label>
+            <select id="sysTarget">
+              <option value="red">Red</option><option value="black">Black</option>
+              <option value="odd">Odd</option><option value="even">Even</option>
+              <option value="low">Low (1–18)</option><option value="high">High (19–36)</option>
+              <option value="dozen1">1st Dozen</option><option value="column1">Column 1</option>
+              <option value="current">Current builder bet</option>
+            </select>
+          </div>
+          <div class="field"><label for="sysBaseUnit">Base unit</label><input id="sysBaseUnit" type="number" min="0" step="any" value="1" /></div>
+          <div class="field"><label for="sysBankroll">Bankroll</label><input id="sysBankroll" type="number" min="0" step="any" value="200" /></div>
+          <div class="field"><label for="sysTableMax">Table maximum</label><input id="sysTableMax" type="number" min="0" step="any" value="500" /></div>
+          <div class="field"><label for="sysSpins">Session length (spins)</label><input id="sysSpins" type="number" min="1" max="100000" value="200" /></div>
+          <div class="field"><label for="sysSessions">Number of sessions</label><input id="sysSessions" type="number" min="1" max="200000" value="5000" /></div>
+          <div class="field"><label for="sysStopLoss">Stop-loss</label><input id="sysStopLoss" type="number" min="0" step="any" placeholder="none" /></div>
+          <div class="field"><label for="sysTakeProfit">Take-profit / target</label><input id="sysTakeProfit" type="number" min="0" step="any" placeholder="none" /></div>
+        </div>
+        <div id="sysExtra" class="grid-3"></div>
+        <p id="sysDescription" class="method-note"></p>
+        <div class="btn-row"><button id="runSystem" type="button" class="primary">Analyze system</button></div>
+        <div id="systemResult" aria-live="polite"></div>
+        <div class="chart-grid">
+          <div id="streakChart" class="chart-box"></div>
+          <div id="sysHistChart" class="chart-box"></div>
+        </div>
+      </section>
+
+      <!-- SPIN HISTORY / BIAS -->
+      <section class="panel" aria-labelledby="h-bias">
+        <h2 id="h-bias">Spin-history &amp; wheel-bias analyzer <span class="tag">exploratory</span></h2>
+        <p class="hint">Paste observed results (e.g. <code>17, 4, 0, 32, 32, 8, 00, 14</code>). Uses the currently selected wheel.</p>
+        <div class="field">
+          <label for="spinHistory">Spin history</label>
+          <textarea id="spinHistory" rows="3" placeholder="0, 00, 1, 2, 3, …"></textarea>
+        </div>
+        <div class="btn-row">
+          <button id="analyzeHistory" type="button" class="primary">Analyze history</button>
+          <button id="clearHistory" type="button">Clear</button>
+        </div>
+        <div id="biasResult" aria-live="polite"></div>
+        <div class="chart-grid"><div id="freqChart" class="chart-box"></div></div>
+      </section>
+
+      <!-- EXPLANATION (dynamic aggregate) -->
+      <section class="panel" aria-labelledby="h-explain">
+        <h2 id="h-explain">Explanation</h2>
+        <details class="explain" open>
+          <summary>Plain-language walkthrough of the latest result</summary>
+          <pre id="explainAggregate" class="explain-text">Enable “Explain calculations” in the header, then configure a bet.</pre>
+          <button id="copyExplain" type="button">Copy explanation</button>
+        </details>
+      </section>
+
+      <!-- RESEARCH & METHODOLOGY -->
+      <section class="panel" aria-labelledby="h-research">
+        <h2 id="h-research">Research &amp; methodology</h2>
+        <details class="explain">
+          <summary>How the math works &amp; what it means</summary>
+          <div class="prose">
+            <ul>
+              <li>On an ideal wheel, each spin is an <strong>independent</strong> random event; past spins never affect future spins.</li>
+              <li>Standard payouts are set slightly <strong>below</strong> fair odds. That gap is the <strong>house edge</strong>.</li>
+              <li>European single-zero roulette (2.70%) has a lower standard house edge than American double-zero (5.26%); triple-zero (7.69%) is worse still.</li>
+              <li>French <strong>La Partage</strong> / <strong>En Prison</strong> rules roughly halve the edge on even-money bets (to ≈1.35%).</li>
+              <li>Betting systems change volatility, bankroll path and risk of ruin — but <strong>not</strong> the underlying expected value of an ideal wheel.</li>
+              <li>Spin history does not predict future spins on an ideal wheel. Biased-wheel analysis needs very large samples and should be treated cautiously.</li>
+              <li>Monte Carlo estimates outcomes by repeatedly sampling sessions; exact formulas are preferable when the scenario is simple enough.</li>
+              <li>The house edge applies to the <strong>total amount wagered over time</strong>, not just your starting bankroll.</li>
+            </ul>
+            <h3>Calculation methods</h3>
+            <ol>
+              <li><strong>Exact single-spin math</strong> — probability, EV, house edge and RTP straight from winning pockets, total pockets, payout and stake.</li>
+              <li><strong>Exact repeated-spin distribution</strong> — binomial distribution for one repeated independent bet (probability of exactly / at least <em>k</em> wins, expected profit, variance, percentiles).</li>
+              <li><strong>Monte Carlo session simulation</strong> — many simulated sessions with staking systems, table limits, stop-loss / take-profit and bankroll depletion.</li>
+              <li><strong>Markov chain / dynamic programming</strong> — exact finite-bankroll risk of ruin for simple repeated bets; falls back to Monte Carlo when the state space is too large.</li>
+              <li><strong>Biased-wheel / empirical frequency</strong> — observed vs expected frequencies, chi-square test, and a Bayesian (Dirichlet) posterior, with strong small-sample warnings.</li>
+              <li><strong>Auto / Hybrid</strong> — exact where possible, binomial for repeated bets, Markov for simple finite-bankroll cases, Monte Carlo for complex systems; each result is labelled.</li>
+            </ol>
+            <h3>References</h3>
+            <ul class="refs">
+              <li><a href="https://wizardofodds.com/games/roulette/" target="_blank" rel="noopener noreferrer">Wizard of Odds — Roulette</a>: practical validation reference for standard odds, payouts and house edge (all figures here are computed from code, not copied).</li>
+              <li>M. Small &amp; C. K. Tse, “Predicting the outcome of roulette,” <em>Chaos</em> 22, 033150 (2012), <a href="https://arxiv.org/abs/1204.6412" target="_blank" rel="noopener noreferrer">arXiv:1204.6412</a>: physical/deterministic prediction — distinct from ideal-wheel probability. This app does <strong>not</strong> implement physical prediction.</li>
+              <li>A. V. Kavokin, A. S. Sheremet, M. Yu. Petrov, “Bunching of numbers in a non-ideal roulette,” <a href="https://arxiv.org/abs/1602.06943" target="_blank" rel="noopener noreferrer">arXiv:1602.06943</a>: context for biased / non-ideal wheels; small samples are unreliable.</li>
+              <li>Probability theory on martingales &amp; optional stopping (e.g. Grimmett &amp; Stirzaker, <em>Probability and Random Processes</em>): why progressive systems cannot create positive expectation under real bankroll and table-limit constraints.</li>
+              <li>General house-edge references: expected loss accrues on the total amount wagered over time.</li>
+            </ul>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <p>
+      <strong>Educational use only.</strong> Roulette has a negative expected value under standard
+      casino rules. Nothing here is gambling advice. No betting system overcomes the house edge of an
+      ideal wheel — systems only reshape variance and risk of ruin.
+    </p>
+    <p class="hint">Roulette Odds Lab · static, client-side · no data leaves your browser.</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
