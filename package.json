@@ -1,0 +1,13 @@
+{
+  "name": "roulette-odds-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Educational roulette odds, expected-value and risk lab. Static client-side web app.",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/validate.mjs",
+    "serve": "python -m http.server 8000"
+  },
+  "license": "MIT",
+  "comment": "package.json exists only so Node treats the .js files as ES modules for local testing. It is not required to host the app; GitHub Pages serves the static files directly."
+}
